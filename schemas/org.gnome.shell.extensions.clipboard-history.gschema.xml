@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.clipboard-history"
+          path="/org/gnome/shell/extensions/clipboard-history/">
+
+    <key name="toggle-hotkey" type="as">
+      <default>[]</default>
+      <summary>Toggle clipboard history popup</summary>
+      <description>Keyboard shortcut to open/close the clipboard history panel. No default shortcut is set — configure one in GNOME Settings or the extension preferences.</description>
+    </key>
+
+    <key name="max-text-entries" type="i">
+      <default>50</default>
+      <summary>Maximum text entries</summary>
+      <description>Maximum number of text clipboard entries to keep in history (pinned items excluded from count)</description>
+      <range min="5" max="500"/>
+    </key>
+
+    <key name="max-image-entries" type="i">
+      <default>15</default>
+      <summary>Maximum image entries</summary>
+      <description>Maximum number of image clipboard entries to keep in history (pinned items excluded from count)</description>
+      <range min="1" max="100"/>
+    </key>
+
+    <key name="poll-interval-ms" type="i">
+      <default>500</default>
+      <summary>Clipboard poll interval (ms)</summary>
+      <description>How often to check the clipboard for changes, in milliseconds</description>
+      <range min="100" max="5000"/>
+    </key>
+
+    <key name="capture-images" type="b">
+      <default>true</default>
+      <summary>Capture images</summary>
+      <description>Whether to capture image content from the clipboard</description>
+    </key>
+
+    <key name="auto-paste" type="b">
+      <default>true</default>
+      <summary>Auto-paste on selection</summary>
+      <description>Automatically paste the selected item into the focused application</description>
+    </key>
+
+    <key name="clear-on-logout" type="b">
+      <default>false</default>
+      <summary>Clear history on logout</summary>
+      <description>Automatically clear all non-pinned entries when the session ends</description>
+    </key>
+
+    <key name="persist-unpinned" type="b">
+      <default>true</default>
+      <summary>Persist unpinned entries</summary>
+      <description>When true, unpinned history items are saved to disk. When false, only pinned items persist across reboots.</description>
+    </key>
+
+    <key name="incognito-mode" type="b">
+      <default>false</default>
+      <summary>Incognito mode</summary>
+      <description>When enabled, no new clipboard entries are captured</description>
+    </key>
+
+    <key name="excluded-apps" type="as">
+      <default>[]</default>
+      <summary>Excluded applications</summary>
+      <description>List of application WM_CLASS names whose clipboard copies should be ignored</description>
+    </key>
+
+  </schema>
+</schemalist>

@@ -1,0 +1,8 @@
+{
+  "name": "Clipboard History",
+  "description": "Windows-style Win+V clipboard history for GNOME — searchable, pinnable, persistent across reboots.\n\nThis extension reads and stores clipboard data (text and images) locally on your device. No data is shared with third parties.",
+  "uuid": "clipboard-history@mhdgouse.github.io",
+  "shell-version": ["46"],
+  "settings-schema": "org.gnome.shell.extensions.clipboard-history",
+  "url": "https://github.com/mhdgouse/clipboard-history"
+}
