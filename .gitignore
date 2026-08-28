@@ -1,0 +1,14 @@
+# Build artifacts
+*.zip
+schemas/gschemas.compiled
+
+# Editor/IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
