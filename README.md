@@ -139,6 +139,30 @@ chmod +x scripts/install.sh
 > dbus-run-session -- gnome-shell --nested --wayland
 > ```
 
+### Setting Up the Keyboard Shortcut
+
+No default keyboard shortcut is configured (per GNOME extension guidelines). After installing and enabling the extension, set one up using **any** of these methods:
+
+**Method 1 — Extension Preferences GUI** (recommended):
+```bash
+gnome-extensions prefs clipboard-history@mhdgouse.github.io
+```
+Navigate to the settings and configure your preferred hotkey.
+
+**Method 2 — dconf CLI** (set `Super+Shift+V` as the shortcut):
+```bash
+dconf write /org/gnome/shell/extensions/clipboard-history/toggle-hotkey "['<Super><Shift>v']"
+```
+
+**Method 3 — gsettings CLI**:
+```bash
+gsettings --schemadir ~/.local/share/gnome-shell/extensions/clipboard-history@mhdgouse.github.io/schemas \
+  set org.gnome.shell.extensions.clipboard-history toggle-hotkey "['<Super><Shift>v']"
+```
+
+> [!TIP]
+> Even without a hotkey, you can always access clipboard history by clicking the **clipboard icon** in the top bar.
+
 ---
 
 ## Usage Guide
