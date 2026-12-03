@@ -1,153 +1,157 @@
-# Clipboard History GNOME Shell Extension
+# Clipboard History — GNOME Shell Extension
 
-A feature-packed, high-performance clipboard history manager built natively for **GNOME Shell 46+** (ESM / Wayland & X11).
+A feature-packed, high-performance clipboard history manager built natively for **GNOME Shell 46–50** (ESM / Wayland & X11).
 
-This extension reads and stores clipboard data (text and images) locally on your device. No data is shared with third parties.
+**Windows-style `Win+V` clipboard history for Linux** — searchable, pinnable, and persistent across reboots.
 
-![GNOME Shell](https://img.shields.io/badge/GNOME-46%2B-blue?logo=gnome)
+> [!NOTE]
+> This extension reads and stores clipboard data (text and images) **locally on your device only**. No data is shared with third parties. Zero telemetry, zero network requests.
+
+![GNOME Shell](https://img.shields.io/badge/GNOME-46%20|%2047%20|%2048%20|%2049%20|%2050-blue?logo=gnome)
+![Ubuntu](https://img.shields.io/badge/Ubuntu-24.04%20|%2024.10%20|%2025.04%20|%2026.04-E95420?logo=ubuntu&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-green)
-![Wayland Supported](https://img.shields.io/badge/Wayland-Native-orange)
+![Wayland](https://img.shields.io/badge/Wayland-Native-orange)
 
 ---
 
 ## Features
 
-- **Rich Clipboard History**: Captures **text**, **images**, **links**, and **colors** copied to your clipboard.
-- **Context-Aware Auto-Paste**: Selecting an item automatically pastes it into your focused application (`Ctrl+V` for standard apps, `Ctrl+Shift+V` for terminal emulators).
-- **Dedicated Paste Buttons**: Per-item paste button allows explicit pasting even when global auto-paste is disabled.
-- **Typed Entry Preview**: Automatically detects URLs (web icon) and hex/RGB/HSL colors (color icon + inline color swatch).
-- **Configurable Hotkey**: Set your own keyboard shortcut in extension preferences to toggle the popup.
-- **Live Search & Keyboard Navigation**: Filter items dynamically as you type. Full keyboard support (`Up`/`Down`, `Enter`, `Tab`, `Esc`).
-- **Pinning Mechanism**: Pin important code snippets or text to prevent them from being evicted when history limits are reached.
-- **Image Previewing**: Cached clipboard images are displayed with aspect-ratio-preserved inline thumbnails.
+- **Rich Clipboard History** — Captures **text**, **images**, **links**, and **colors** copied to your clipboard
+- **Context-Aware Auto-Paste** — Selecting an item automatically pastes it (`Ctrl+V` for standard apps, `Ctrl+Shift+V` for terminals)
+- **Dedicated Paste Buttons** — Per-item paste button for explicit pasting even when global auto-paste is off
+- **Typed Entry Preview** — Automatically detects URLs (web icon) and hex/RGB/HSL colors (color swatch)
+- **Configurable Hotkey** — Set your own keyboard shortcut in extension preferences
+- **Live Search & Keyboard Navigation** — Filter items dynamically; full keyboard support (`Up`/`Down`, `Enter`, `Tab`, `Esc`)
+- **Pinning Mechanism** — Pin important snippets to prevent them from being evicted by history limits
+- **Image Previewing** — Clipboard images are displayed with aspect-ratio-preserved thumbnails
 - **Privacy & Security Controls**:
-  - **Memory-Only Persistence**: Optional `persist-unpinned` setting to keep unpinned history in RAM only.
-  - **Lock Screen Pause**: Automatically pauses monitoring while the screen is locked.
-  - **Shutdown Wipe**: Integrates with `logind` to clean history upon session termination when `clear-on-logout` is active.
-  - **Incognito Mode**: Pause clipboard monitoring on demand (top-bar indicator changes to a lock icon).
-  - **Application Exclusions**: Ignore clipboard copies from specified applications (e.g. password managers via `WM_CLASS`).
-- **GNOME Top-Bar Panel Indicator**: Quick dropdown menu showing recent clipboard items, status toggles, and direct access to full history.
-- **Libadwaita Preferences Window**: Native settings GUI for adjusting entry limits, polling intervals, and application exclusions.
+  - **Memory-Only Mode** — Optional `persist-unpinned` setting to keep unpinned history in RAM only
+  - **Lock Screen Pause** — Automatically pauses monitoring while the screen is locked
+  - **Shutdown Wipe** — Cleans history upon session termination via `logind` integration
+  - **Incognito Mode** — Pause clipboard monitoring on demand (top-bar icon changes to a lock)
+  - **Application Exclusions** — Ignore clipboard copies from specified apps (e.g. password managers via `WM_CLASS`)
+- **GNOME Top-Bar Panel Indicator** — Quick dropdown menu showing recent items, status toggles, and direct access to full history
+- **Libadwaita Preferences Window** — Native settings GUI for adjusting limits, polling, and exclusions
 
 ---
 
-## Architecture
-
-The extension is modularly built using modern GNOME Shell ESM (`import ... from 'gi://...'`):
-
-### Project Structure
-
-```
-clipboard/
-├── metadata.json             # GNOME Shell extension metadata
-├── extension.js              # Main entry point & lifecycle
-├── prefs.js                  # Libadwaita preferences window
-├── stylesheet.css            # St widget styling
-├── lib/                      # Core business logic
-│   ├── clipboardMonitor.js   # Polling & clipboard capture
-│   ├── historyStore.js       # Data model & JSON persistence
-│   ├── pasteService.js       # Shared paste simulation & terminal detection
-│   └── textUtils.js          # Text subtype detection (link, color)
-├── ui/                       # UI components
-│   ├── historyPanel.js       # Full popup window
-│   └── panelIndicator.js     # Top-bar dropdown menu
-├── schemas/                  # GSettings XML & compiled schemas
-│   └── org.gnome.shell.extensions.clipboard-history.gschema.xml
-├── scripts/                  # Tooling & deployment
-│   └── install.sh            # Automated installation script
-├── LICENSE                   # MIT License
-└── README.md                 # This file
-```
-
-### Module Breakdown
-
-| Module | File | Responsibility |
-| :--- | :--- | :--- |
-| **Main Entry Point** | `extension.js` | Orchestrates lifecycle (`enable()` / `disable()`), binds keybindings, listens for GSettings changes, and registers top chrome UI elements. |
-| **Clipboard Monitor** | `lib/clipboardMonitor.js` | Periodically polls `St.Clipboard` at configurable intervals. Performs fast djb2 sampling byte hashes for image deduplication and saves PNG images to disk. |
-| **History Store** | `lib/historyStore.js` | Handles in-memory entry ordering, deduplication, pin management, entry cleanup, and JSON persistence. |
-| **Paste Service** | `lib/pasteService.js` | Shared module providing terminal WM_CLASS detection, Clutter virtual keyboard paste simulation, and clipboard content setting (text & image). |
-| **Text Utils** | `lib/textUtils.js` | Shared text subtype detection (links, hex/RGB/HSL colors) used by both the clipboard monitor and history store. |
-| **History Panel UI** | `ui/historyPanel.js` | Overlay popup styled with St widgets. Handles live search, keyboard navigation, thumbnail rendering, and auto-paste orchestration. |
-| **Panel Indicator** | `ui/panelIndicator.js` | Adds a status icon to the top bar with a `PopupMenu` showing recent items, incognito toggle, and shortcut options. |
-| **Preferences GUI** | `prefs.js` | Preferences GTK4/Adw window for modifying limits, polling rates, toggles, and excluded applications. |
-
----
-
-## GSettings Configuration
-
-The extension stores all user settings in `org.gnome.shell.extensions.clipboard-history`:
-
-| Key Name | Type | Default | Description |
-| :--- | :---: | :---: | :--- |
-| `toggle-hotkey` | `as` | `[]` | Global keybinding shortcut to toggle the clipboard popup. Configure in extension preferences. |
-| `max-text-entries` | `i` | `50` | Maximum number of text items retained in history (range: 5–500). Pinned items are exempt. |
-| `max-image-entries` | `i` | `15` | Maximum number of image items retained in history (range: 1–100). Pinned items are exempt. |
-| `poll-interval-ms` | `i` | `500` | Polling frequency in milliseconds for checking clipboard changes (range: 100–5000ms). |
-| `capture-images` | `b` | `true` | Enables or disables image capture from the clipboard. |
-| `auto-paste` | `b` | `true` | Automatically synthesizes paste keypresses on target window when selecting an entry. |
-| `clear-on-logout` | `b` | `false` | When enabled, automatically clears unpinned history when logging out or shutting down. |
-| `persist-unpinned` | `b` | `true` | When true, unpinned history items are saved to disk. When false, unpinned entries live in memory only. |
-| `incognito-mode` | `b` | `false` | Pauses clipboard monitoring when true. |
-| `excluded-apps` | `as` | `[]` | List of `WM_CLASS` strings (e.g., `["firefox", "org.keepassxc.KeePassXC"]`) to exclude. |
-
----
-
-## Installation & Deployment
+## Quick Start
 
 ### Prerequisites
 
-- **GNOME Shell**: Version 46 or newer
-- **Dependencies**: `glib-compile-schemas`, `gnome-extensions` CLI tool
+| Requirement | Version |
+| :--- | :--- |
+| **Ubuntu** | 24.04 LTS or newer (or any distro with GNOME Shell 46+) |
+| **GNOME Shell** | 46, 47, 48, 49, or 50 |
+| **Build tools** | `glib-compile-schemas` (from `libglib2.0-dev-bin`) |
 
-### Quick Install (Automated Script)
+Check your GNOME Shell version:
+```bash
+gnome-shell --version
+```
 
-Run the included installation script:
+Install build dependencies if needed:
+```bash
+sudo apt install glib-2.0-dev-bin gnome-shell-extensions
+```
 
+---
+
+### Install from GitHub (Recommended)
+
+**Step 1:** Clone the repository:
+```bash
+git clone https://github.com/mhdgouse/clipboard-history.git
+cd clipboard-history
+```
+
+**Step 2:** Run the install script:
 ```bash
 chmod +x scripts/install.sh
 ./scripts/install.sh
 ```
 
-### Manual Installation
+**Step 3:** Restart GNOME Shell:
+- **Wayland** (Ubuntu default): **Log out and log back in**
+- **X11**: Press `Alt+F2` → type `r` → press `Enter`
 
-1. Compile schema:
-   ```bash
-   glib-compile-schemas schemas/
-   ```
-
-2. Create target extension directory and copy files:
-   ```bash
-   UUID="clipboard-history@mhdgouse.github.io"
-   DEST="$HOME/.local/share/gnome-shell/extensions/$UUID"
-   mkdir -p "$DEST"/{lib,ui,schemas}
-   cp metadata.json extension.js prefs.js stylesheet.css "$DEST/"
-   cp lib/*.js "$DEST/lib/"
-   cp ui/*.js "$DEST/ui/"
-   cp schemas/* "$DEST/schemas/"
-   ```
-
-3. Enable extension:
-   ```bash
-   gnome-extensions enable clipboard-history@mhdgouse.github.io
-   ```
+**Step 4:** Enable the extension:
+```bash
+gnome-extensions enable clipboard-history@mhdgouse.github.io
+```
 
 > [!IMPORTANT]
-> **Wayland Note**: On Wayland sessions, you must log out and log back in after installation for the extension to load.
-> Alternatively, test in a nested GNOME Shell session:
-> ```bash
-> dbus-run-session -- gnome-shell --nested --wayland
-> ```
+> On **Wayland** sessions (default on Ubuntu 22.04+), you **must log out and log back in** after installation for the extension to load. There is no live-reload on Wayland.
+
+---
+
+### Manual Installation (without script)
+
+```bash
+# 1. Clone the repo
+git clone https://github.com/mhdgouse/clipboard-history.git
+cd clipboard-history
+
+# 2. Compile the GSettings schemas
+glib-compile-schemas schemas/
+
+# 3. Copy files to the GNOME extensions directory
+UUID="clipboard-history@mhdgouse.github.io"
+DEST="$HOME/.local/share/gnome-shell/extensions/$UUID"
+mkdir -p "$DEST"/{lib,ui,schemas}
+
+cp metadata.json extension.js prefs.js stylesheet.css "$DEST/"
+cp lib/*.js "$DEST/lib/"
+cp ui/*.js "$DEST/ui/"
+cp schemas/*.xml schemas/gschemas.compiled "$DEST/schemas/"
+
+# 4. Restart GNOME Shell (log out/in on Wayland, or Alt+F2 → r on X11)
+
+# 5. Enable the extension
+gnome-extensions enable clipboard-history@mhdgouse.github.io
+```
+
+---
+
+### Install from Zip Bundle
+
+You can also install the pre-built zip directly:
+
+```bash
+# Download or use the included zip
+gnome-extensions install clipboard-history@mhdgouse.github.io.zip --force
+```
+
+> [!NOTE]
+> The `--force` flag overwrites any previously installed version of the extension.
+
+After installing, **restart GNOME Shell** (log out and back in on Wayland), then enable:
+```bash
+gnome-extensions enable clipboard-history@mhdgouse.github.io
+```
+
+---
+
+### Verify Installation
+
+```bash
+# Check if the extension is recognized
+gnome-extensions list | grep clipboard-history
+
+# Check extension status
+gnome-extensions info clipboard-history@mhdgouse.github.io
+```
+
+---
 
 ### Setting Up the Keyboard Shortcut
 
-No default keyboard shortcut is configured (per GNOME extension guidelines). After installing and enabling the extension, set one up using **any** of these methods:
+No default keyboard shortcut is configured (per GNOME extension guidelines). After enabling, set one up:
 
 **Method 1 — Extension Preferences GUI** (recommended):
 ```bash
 gnome-extensions prefs clipboard-history@mhdgouse.github.io
 ```
-Navigate to the settings and configure your preferred hotkey.
 
 **Method 2 — dconf CLI** (set `Super+Shift+V` as the shortcut):
 ```bash
@@ -161,7 +165,7 @@ gsettings --schemadir ~/.local/share/gnome-shell/extensions/clipboard-history@mh
 ```
 
 > [!TIP]
-> Even without a hotkey, you can always access clipboard history by clicking the **clipboard icon** in the top bar.
+> Even without a hotkey, you can always access clipboard history by clicking the **clipboard icon** in the GNOME top bar.
 
 ---
 
@@ -169,44 +173,210 @@ gsettings --schemadir ~/.local/share/gnome-shell/extensions/clipboard-history@mh
 
 ### Hotkeys & Navigation
 
-- **Open/Close Popup**: Click the panel icon, or set a custom hotkey in extension preferences.
-- **Search**: Start typing immediately when the popup is open to filter history items.
-- **Navigate List**: Use `Up` and `Down` arrow keys to highlight entries.
-- **Paste Highlighted Item**: Press `Enter` / `Return`.
-- **Return Focus to Search**: Press `Tab`.
-- **Dismiss Window**: Press `Esc` or click anywhere outside the popup.
+| Key | Action |
+| :--- | :--- |
+| **Panel icon** / **Custom hotkey** | Open/Close the clipboard popup |
+| Start typing | Filter/search clipboard history |
+| `↑` / `↓` | Navigate entries |
+| `Enter` | Paste the highlighted item |
+| `Tab` | Return focus to the search bar |
+| `Esc` | Close the popup |
 
 ### Entry Actions
 
-- **Paste**: Click any item row to set it as the active clipboard and auto-paste.
-- **Pin / Unpin**: Click the pin icon on an entry to protect it from eviction and bulk deletion.
-- **Delete Entry**: Click the delete icon on an entry to remove it.
-- **Clear All**: Click the **Clear All** button in the footer to purge all unpinned entries.
+- **Click any item** — Sets it as the active clipboard and auto-pastes
+- **Pin icon** — Protect an entry from eviction and bulk deletion
+- **Delete icon** — Remove an individual entry
+- **Paste icon** — Force-paste even when auto-paste is disabled
+- **Clear All** — Purge all unpinned entries
 
 ### Opening Preferences
 
-Access settings through GNOME Extensions or via CLI:
 ```bash
 gnome-extensions prefs clipboard-history@mhdgouse.github.io
 ```
 
 ---
 
-## Data Persistence & File Structure
+## GSettings Configuration
 
-All clipboard data is stored locally within your home directory under standard XDG user data paths:
+All settings are stored in `org.gnome.shell.extensions.clipboard-history`:
+
+| Key | Type | Default | Description |
+| :--- | :---: | :---: | :--- |
+| `toggle-hotkey` | `as` | `[]` | Keyboard shortcut to toggle the clipboard popup |
+| `max-text-entries` | `i` | `50` | Max text items in history (5–500). Pinned items exempt |
+| `max-image-entries` | `i` | `15` | Max image items in history (1–100). Pinned items exempt |
+| `poll-interval-ms` | `i` | `500` | Clipboard polling frequency in ms (100–5000) |
+| `capture-images` | `b` | `true` | Enable/disable image clipboard capture |
+| `auto-paste` | `b` | `true` | Auto-paste selected item into the focused window |
+| `clear-on-logout` | `b` | `false` | Clear unpinned history on logout/shutdown |
+| `persist-unpinned` | `b` | `true` | Save unpinned history to disk (false = memory only) |
+| `incognito-mode` | `b` | `false` | Pause clipboard monitoring |
+| `excluded-apps` | `as` | `[]` | WM_CLASS names to exclude (e.g. `["org.keepassxc.KeePassXC"]`) |
+
+---
+
+## Architecture
+
+### Project Structure
+
+```
+clipboard-history/
+├── metadata.json                # GNOME Shell extension metadata & UUID
+├── extension.js                 # Main entry point & lifecycle (enable/disable)
+├── prefs.js                     # Libadwaita preferences window
+├── stylesheet.css               # St widget styling
+├── lib/                         # Core business logic
+│   ├── clipboardMonitor.js      # Polling-based clipboard watcher
+│   ├── historyStore.js          # Data model & JSON persistence
+│   ├── pasteService.js          # Paste simulation & terminal detection
+│   └── textUtils.js             # Text subtype detection (link, color)
+├── ui/                          # UI components
+│   ├── historyPanel.js          # Full popup window (the "Win+V" panel)
+│   └── panelIndicator.js        # Top-bar dropdown menu
+├── schemas/                     # GSettings schema
+│   └── org.gnome.shell.extensions.clipboard-history.gschema.xml
+├── scripts/
+│   └── install.sh               # Automated installation script
+├── LICENSE                      # MIT License
+└── README.md                    # This file
+```
+
+### Module Breakdown
+
+| Module | File | Responsibility |
+| :--- | :--- | :--- |
+| **Main Entry** | `extension.js` | Orchestrates lifecycle (`enable()`/`disable()`), keybindings, GSettings listeners, top chrome UI |
+| **Clipboard Monitor** | `lib/clipboardMonitor.js` | Polls `St.Clipboard` at configurable intervals; djb2 sampling hash for image dedup; saves PNG images to disk |
+| **History Store** | `lib/historyStore.js` | In-memory entry ordering, deduplication, pin management, limit enforcement, JSON persistence |
+| **Paste Service** | `lib/pasteService.js` | Terminal WM_CLASS detection, Clutter virtual keyboard paste simulation, clipboard content setting |
+| **Text Utils** | `lib/textUtils.js` | Text subtype detection (URLs, hex/RGB/HSL colors) |
+| **History Panel** | `ui/historyPanel.js` | Overlay popup with search, keyboard nav, thumbnails, and auto-paste orchestration |
+| **Panel Indicator** | `ui/panelIndicator.js` | Top bar status icon with PopupMenu: recent items, incognito toggle, shortcuts |
+| **Preferences** | `prefs.js` | GTK4/Adw preferences window for limits, polling, toggles, and excluded apps |
+
+### Extension UUID & Naming Convention
+
+This extension follows the [official GNOME Shell extension naming guidelines](https://gjs.guide/extensions/overview/anatomy.html):
+
+- **UUID**: `clipboard-history@mhdgouse.github.io`
+- **Format**: `extension-name@author-domain` (email-like pattern for global uniqueness)
+- **Allowed characters**: `a-z`, `A-Z`, `0-9`, `.`, `@`, `_`, `-`
+- **Restriction**: UUID must **not** end with `gnome.org` (reserved for the GNOME Project)
+
+The UUID must match **exactly** between:
+1. The `"uuid"` field in `metadata.json`
+2. The extension's installation directory name under `~/.local/share/gnome-shell/extensions/`
+
+---
+
+## Data Storage & File Locations
+
+All clipboard data is stored locally within your home directory:
 
 ```
 ~/.local/share/clipboard-history/
-├── history.json     # JSON array containing metadata, text contents, timestamps, and pins
-└── images/          # Directory storing cached clipboard image files (.png)
+├── history.json     # Entry metadata, text contents, timestamps, and pin status
+└── images/          # Cached clipboard image files (.png)
 ```
 
 > [!NOTE]
-> All history remains strictly local on your machine. The extension performs zero telemetry, tracking, or network requests.
+> All data remains strictly local on your machine. The extension performs zero telemetry, tracking, or network requests.
+
+---
+
+## Uninstalling
+
+```bash
+# Step 1: Disable the extension
+gnome-extensions disable clipboard-history@mhdgouse.github.io
+
+# Step 2: Uninstall (removes from ~/.local/share/gnome-shell/extensions/)
+gnome-extensions uninstall clipboard-history@mhdgouse.github.io
+
+# Step 3 (optional): Remove saved clipboard data
+rm -rf ~/.local/share/clipboard-history/
+```
+
+> [!TIP]
+> Verify removal:
+> ```bash
+> gnome-extensions list | grep clipboard-history
+> ```
+> If no output is returned, the extension has been fully removed.
+
+---
+
+## Troubleshooting
+
+### Extension not appearing after installation
+- On **Wayland** (Ubuntu default): You must **log out and log back in**
+- On **X11**: Press `Alt+F2` → `r` → `Enter` to restart GNOME Shell
+
+### Extension shows as "ERROR" in GNOME Extensions app
+Check the GNOME Shell log for errors:
+```bash
+journalctl -f -o cat /usr/bin/gnome-shell | grep -i clipboard
+```
+
+### Schema compilation fails
+Make sure `glib-compile-schemas` is installed:
+```bash
+sudo apt install libglib2.0-dev-bin
+```
+
+### Testing in a nested GNOME Shell session (safe)
+```bash
+dbus-run-session -- gnome-shell --nested --wayland
+```
+
+---
+
+## Contributing
+
+Contributions are welcome! Here's how:
+
+1. **Fork** the repository on GitHub
+2. **Clone** your fork:
+   ```bash
+   git clone https://github.com/YOUR_USERNAME/clipboard-history.git
+   cd clipboard-history
+   ```
+3. **Create a feature branch**:
+   ```bash
+   git checkout -b feature/my-improvement
+   ```
+4. **Make your changes** and test with the install script:
+   ```bash
+   ./scripts/install.sh
+   # Log out and back in to test on Wayland
+   ```
+5. **Commit** and **push**:
+   ```bash
+   git add .
+   git commit -m "Add: description of your change"
+   git push origin feature/my-improvement
+   ```
+6. Open a **Pull Request** on GitHub
+
+### Development Tips
+
+- Test changes quickly using a nested GNOME Shell session:
+  ```bash
+  dbus-run-session -- gnome-shell --nested --wayland
+  ```
+- Watch extension logs in real time:
+  ```bash
+  journalctl -f -o cat /usr/bin/gnome-shell
+  ```
+- Recompile schemas after modifying the `.gschema.xml` file:
+  ```bash
+  glib-compile-schemas schemas/
+  ```
 
 ---
 
 ## License
 
-Distributed under the MIT License. See [LICENSE](LICENSE) for details.
+Distributed under the **MIT License**. See [LICENSE](LICENSE) for details.

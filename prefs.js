@@ -2,7 +2,7 @@
  * prefs.js — Preferences window for Clipboard History extension
  *
  * Opens via GNOME Extensions app or:
- *   gnome-extensions prefs clipboard-history@mhdgouse
+ *   gnome-extensions prefs clipboard-history@mhdgouse.github.io
  *
  * Uses Adw (libadwaita) widgets for native GNOME look & feel.
  */
