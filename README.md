@@ -39,21 +39,29 @@ A feature-packed, high-performance clipboard history manager built natively for 
 
 ### Prerequisites
 
-| Requirement | Version |
-| :--- | :--- |
-| **Ubuntu** | 24.04 LTS or newer (or any distro with GNOME Shell 46+) |
-| **GNOME Shell** | 46, 47, 48, 49, or 50 |
-| **Build tools** | `glib-compile-schemas` (from `libglib2.0-dev-bin`) |
+Use a **GNOME Shell 46–50** desktop session on Wayland or X11. These instructions assume Ubuntu 24.04 LTS or newer. On other distributions, use your package manager to install the equivalent dependencies.
 
-Check your GNOME Shell version:
+Check your GNOME Shell version before installing:
+
 ```bash
 gnome-shell --version
 ```
 
-Install build dependencies if needed:
+For a **first-time installation from GitHub** on Ubuntu, install the dependencies below. APT skips packages that are already up to date.
+
 ```bash
-sudo apt install glib-2.0-dev-bin gnome-shell-extensions
+sudo apt update
+sudo apt install git libglib2.0-bin gir1.2-adw-1 gir1.2-gtk-4.0
 ```
+
+| Ubuntu package | What it provides |
+| :--- | :--- |
+| `gnome-shell` | The GNOME desktop shell and the `gnome-extensions` command, included on Ubuntu Desktop with GNOME |
+| `git` | The command to clone the repository |
+| `libglib2.0-bin` | `glib-compile-schemas` for building settings schemas from source |
+| `gir1.2-adw-1` and `gir1.2-gtk-4.0` | Libadwaita and GTK 4 bindings for the preferences window |
+
+If you download the [pre-built ZIP](#install-from-zip-bundle), you can skip Git and schema compilation. The ZIP includes the compiled settings schema.
 
 ---
 
@@ -65,9 +73,8 @@ git clone https://github.com/mhdgouse/clipboard-history.git
 cd clipboard-history
 ```
 
-**Step 2:** Run the install script:
+**Step 2:** Run the install script as your normal user, without `sudo`:
 ```bash
-chmod +x scripts/install.sh
 ./scripts/install.sh
 ```
 
@@ -80,8 +87,11 @@ chmod +x scripts/install.sh
 gnome-extensions enable clipboard-history@mhdgouse.github.io
 ```
 
-> [!IMPORTANT]
-> On **Wayland** sessions (default on Ubuntu 22.04+), you **must log out and log back in** after installation for the extension to load. There is no live-reload on Wayland.
+**Step 5:** Verify that GNOME loaded the extension. Look for `State: ACTIVE` in the output.
+
+```bash
+gnome-extensions info clipboard-history@mhdgouse.github.io
+```
 
 ---
 
@@ -115,10 +125,11 @@ gnome-extensions enable clipboard-history@mhdgouse.github.io
 
 ### Install from Zip Bundle
 
-You can also install the pre-built zip directly:
+Open [GitHub Releases](https://github.com/mhdgouse/clipboard-history/releases) and download `clipboard-history@mhdgouse.github.io.zip` under **Assets** for the latest stable release. If that file is missing, use the [GitHub installation steps](#install-from-github-recommended). GitHub’s automatic **Source code (zip)** needs to be built first.
+
+Run this command in the folder where you saved the extension ZIP:
 
 ```bash
-# Download or use the included zip
 gnome-extensions install clipboard-history@mhdgouse.github.io.zip --force
 ```
 
@@ -139,6 +150,27 @@ gnome-extensions enable clipboard-history@mhdgouse.github.io
 gnome-extensions list | grep clipboard-history
 
 # Check extension status
+gnome-extensions info clipboard-history@mhdgouse.github.io
+```
+
+---
+
+### Updating Clipboard History
+
+Local installations require a manual update. To receive release announcements, select **Watch → Custom → Releases** on the [GitHub repository](https://github.com/mhdgouse/clipboard-history).
+
+**Git users** can get the latest changes on `main` before a release is published. Run these commands inside your original clone on the `main` branch. Pulling alone leaves the installed copy unchanged.
+
+```bash
+git pull --ff-only origin main && ./scripts/install.sh
+```
+
+**ZIP users** can [download and install the latest release](#install-from-zip-bundle). Use the newly downloaded file with `--force` to replace the installed copy. No uninstall is needed.
+
+**After either update**, log out and back in on Wayland. On X11, press `Alt+F2`, type `r`, then press `Enter`. Enable the extension and check its status:
+
+```bash
+gnome-extensions enable clipboard-history@mhdgouse.github.io
 gnome-extensions info clipboard-history@mhdgouse.github.io
 ```
 
@@ -326,7 +358,7 @@ journalctl -f -o cat /usr/bin/gnome-shell | grep -i clipboard
 ### Schema compilation fails
 Make sure `glib-compile-schemas` is installed:
 ```bash
-sudo apt install libglib2.0-dev-bin
+sudo apt install libglib2.0-bin
 ```
 
 ### Testing in a nested GNOME Shell session (safe)
@@ -362,6 +394,25 @@ Contributions are welcome! Here's how:
    git push origin feature/my-improvement
    ```
 6. Open a **Pull Request** on GitHub
+
+### Publishing a release (maintainers)
+
+Push the tested changes to `main` so Git users can update. For ZIP users, build a fresh bundle from the same clean commit. Run these commands from the repository root with `zip` and `unzip` installed:
+
+```bash
+(
+  set -e
+  out=$(mktemp -d)
+  bundle="$out/clipboard-history@mhdgouse.github.io.zip"
+  glib-compile-schemas --strict schemas/
+  zip "$bundle" metadata.json extension.js prefs.js stylesheet.css \
+    lib/*.js ui/*.js schemas/*.gschema.xml schemas/gschemas.compiled
+  unzip -t "$bundle"
+  echo "Release asset saved to $bundle"
+)
+```
+
+On [GitHub Releases](https://github.com/mhdgouse/clipboard-history/releases), draft a new release, create a unique version tag for that commit, add release notes, attach the printed ZIP file, and publish. The repository ignores ZIP files, so pushing changes alone does not distribute a new bundle.
 
 ### Development Tips
 
