@@ -25,8 +25,8 @@
 
     <key name="poll-interval-ms" type="i">
       <default>500</default>
-      <summary>Clipboard poll interval (ms)</summary>
-      <description>How often to check the clipboard for changes, in milliseconds</description>
+      <summary>Clipboard capture delay (ms)</summary>
+      <description>Delay before reading a changed clipboard, in milliseconds</description>
       <range min="100" max="5000"/>
     </key>
 

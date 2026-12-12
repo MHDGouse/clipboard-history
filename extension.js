@@ -22,7 +22,6 @@ const KEYBINDING_NAME = 'toggle-hotkey';
 
 export default class ClipboardHistoryExtension extends Extension {
     enable() {
-        this._screenLocked = false;
         this._settings = this.getSettings();
 
         this._historyStore = new HistoryStore({
@@ -33,8 +32,8 @@ export default class ClipboardHistoryExtension extends Extension {
 
         this._clipboardMonitor = new ClipboardMonitor({
             intervalMs: this._settings.get_int('poll-interval-ms'),
-            onNewText: (text, subtype) => this._onNewClipboardText(text, subtype),
-            onNewImage: (imagePath, hash) => this._onNewClipboardImage(imagePath, hash),
+            onNewText: (text, source) => this._historyStore.addText(text, source),
+            onNewImage: (bytes, source, mime) => this._historyStore.addImage(bytes, source, mime),
             shouldCapture: () => this._shouldCapture(),
             captureImages: this._settings.get_boolean('capture-images'),
         });
@@ -97,65 +96,33 @@ export default class ClipboardHistoryExtension extends Extension {
             })
         );
 
-        this._screenSaverProxy = null;
-        this._screenSaverSignalId = null;
-        Gio.DBusProxy.new_for_bus(
-            Gio.BusType.SESSION, Gio.DBusProxyFlags.NONE, null,
-            'org.gnome.ScreenSaver', '/org/gnome/ScreenSaver',
-            'org.gnome.ScreenSaver', null,
-            (source, result) => {
-                try {
-                    this._screenSaverProxy = Gio.DBusProxy.new_for_bus_finish(result);
-                    this._screenSaverSignalId = this._screenSaverProxy.connect(
-                        'g-signal', (proxy, senderName, signalName, params) => {
-                            if (signalName === 'ActiveChanged')
-                                this._screenLocked = params.get_child_value(0).get_boolean();
-                        }
-                    );
-                } catch (e) {
-                    console.error(`[Clipboard History] ScreenSaver DBus error: ${e.message}`);
-                }
-            }
-        );
+        for (const key of ['incognito-mode', 'excluded-apps']) {
+            this._settingsChangedIds.push(this._settings.connect(
+                `changed::${key}`, () => this._clipboardMonitor.invalidate()));
+        }
+        this._sessionSignal = Main.sessionMode.connect('updated', () =>
+            this._clipboardMonitor.invalidate());
 
-        this._loginManagerProxy = null;
-        this._shutdownSignalId = null;
-        Gio.DBusProxy.new_for_bus(
-            Gio.BusType.SYSTEM, Gio.DBusProxyFlags.NONE, null,
-            'org.freedesktop.login1', '/org/freedesktop/login1',
-            'org.freedesktop.login1.Manager', null,
-            (source, result) => {
-                try {
-                    this._loginManagerProxy = Gio.DBusProxy.new_for_bus_finish(result);
-                    this._shutdownSignalId = this._loginManagerProxy.connect(
-                        'g-signal', (proxy, senderName, signalName, params) => {
-                            if (signalName === 'PrepareForShutdown') {
-                                const active = params.get_child_value(0).get_boolean();
-                                if (active && this._settings &&
-                                    this._settings.get_boolean('clear-on-logout') &&
-                                    this._historyStore)
-                                    this._historyStore.clearAll();
-                            }
-                        }
-                    );
-                } catch (e) {
-                    console.error(`[Clipboard History] Login1 DBus error: ${e.message}`);
-                }
-            }
-        );
+        const endSession = () => {
+            this._clipboardMonitor.invalidate();
+            if (this._settings.get_boolean('clear-on-logout'))
+                this._historyStore.clearAll();
+            this._historyStore.flush();
+        };
+        this._shellShutdown = global.connect('shutdown', endSession);
+        this._shutdownSignalId = Gio.DBus.system.signal_subscribe(
+            'org.freedesktop.login1', 'org.freedesktop.login1.Manager',
+            'PrepareForShutdown', '/org/freedesktop/login1', null,
+            Gio.DBusSignalFlags.NONE, (_bus, _sender, _path, _iface, _signal, params) => {
+                if (params.get_child_value(0).get_boolean())
+                    endSession();
+            });
     }
 
     disable() {
-        if (this._screenSaverProxy && this._screenSaverSignalId) {
-            this._screenSaverProxy.disconnect(this._screenSaverSignalId);
-            this._screenSaverSignalId = null;
-            this._screenSaverProxy = null;
-        }
-        if (this._loginManagerProxy && this._shutdownSignalId) {
-            this._loginManagerProxy.disconnect(this._shutdownSignalId);
-            this._shutdownSignalId = null;
-            this._loginManagerProxy = null;
-        }
+        Main.sessionMode.disconnect(this._sessionSignal);
+        global.disconnect(this._shellShutdown);
+        Gio.DBus.system.signal_unsubscribe(this._shutdownSignalId);
 
         Main.wm.removeKeybinding(KEYBINDING_NAME);
 
@@ -194,16 +161,8 @@ export default class ClipboardHistoryExtension extends Extension {
             this._historyPanel.toggle();
     }
 
-    _onNewClipboardText(text, subtype = 'text') {
-        this._historyStore.addText(text, this._getFocusedAppWmClass(), subtype);
-    }
-
-    _onNewClipboardImage(imagePath, hash) {
-        this._historyStore.addImage(imagePath, this._getFocusedAppWmClass(), hash);
-    }
-
     _shouldCapture() {
-        if (this._screenLocked)
+        if (Main.sessionMode.isLocked)
             return false;
 
         if (this._settings.get_boolean('incognito-mode'))

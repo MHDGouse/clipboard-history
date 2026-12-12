@@ -52,7 +52,7 @@ export default class ClipboardHistoryPreferences extends ExtensionPreferences {
         // Max image entries
         const maxImageRow = new Adw.SpinRow({
             title: _('Maximum image entries'),
-            subtitle: _('Images are stored as PNG files on disk'),
+            subtitle: _('Pinned images are exempt from this limit'),
             adjustment: new Gtk.Adjustment({
                 lower: 1,
                 upper: 100,
@@ -101,8 +101,8 @@ export default class ClipboardHistoryPreferences extends ExtensionPreferences {
 
         // Poll interval
         const pollRow = new Adw.SpinRow({
-            title: _('Poll interval (ms)'),
-            subtitle: _('How often to check the clipboard. Lower = faster capture, higher CPU use'),
+            title: _('Capture delay (ms)'),
+            subtitle: _('Delay after a clipboard change before reading the content'),
             adjustment: new Gtk.Adjustment({
                 lower: 100,
                 upper: 5000,
@@ -176,14 +176,23 @@ export default class ClipboardHistoryPreferences extends ExtensionPreferences {
         });
         aboutPage.add(aboutGroup);
 
-        const hotkeyRow = new Adw.ActionRow({
-            title: _('Default hotkey'),
-            subtitle: _('Super + Shift + V'),
+        const hotkeyRow = new Adw.EntryRow({
+            title: _('Keyboard shortcut (e.g. <Super><Shift>v)'),
+            text: settings.get_strv('toggle-hotkey')[0] ?? '',
+            show_apply_button: true,
+            use_markup: false,
         });
-        hotkeyRow.add_suffix(new Gtk.Image({
-            icon_name: 'input-keyboard-symbolic',
-        }));
-        aboutGroup.add(hotkeyRow);
+        hotkeyRow.connect('apply', () => {
+            const text = hotkeyRow.text.trim();
+            const [ok, key, mods] = Gtk.accelerator_parse(text);
+            if (text && (!ok || !mods || !Gtk.accelerator_valid(key, mods))) {
+                hotkeyRow.add_css_class('error');
+                return;
+            }
+            hotkeyRow.remove_css_class('error');
+            settings.set_strv('toggle-hotkey', text ? [Gtk.accelerator_name(key, mods)] : []);
+        });
+        behaviorGroup.add(hotkeyRow);
 
         const dataRow = new Adw.ActionRow({
             title: _('Data location'),

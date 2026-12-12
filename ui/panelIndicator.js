@@ -6,6 +6,7 @@
  */
 
 import GObject from 'gi://GObject';
+import Gio from 'gi://Gio';
 import St from 'gi://St';
 import GLib from 'gi://GLib';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
@@ -136,8 +137,17 @@ class ClipboardIndicator extends PanelMenu.Button {
         }
     }
 
-    _selectEntry(entry) {
-        setClipboardFromEntry(entry);
+    async _selectEntry(entry) {
+        this._restore?.cancel();
+        const restore = new Gio.Cancellable();
+        this._restore = restore;
+        if (this._pasteSourceId) {
+            GLib.Source.remove(this._pasteSourceId);
+            this._pasteSourceId = null;
+        }
+        const target = global.display.get_focus_window();
+        if (!await setClipboardFromEntry(entry, restore) || restore.is_cancelled())
+            return;
 
         const autoPaste = !this._settings || this._settings.get_boolean('auto-paste');
         this.menu.close();
@@ -145,12 +155,9 @@ class ClipboardIndicator extends PanelMenu.Button {
         if (autoPaste) {
             const isTerminal = isFocusedWindowTerminal();
 
-            if (this._pasteSourceId) {
-                GLib.Source.remove(this._pasteSourceId);
-                this._pasteSourceId = null;
-            }
             this._pasteSourceId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 120, () => {
-                simulatePaste(isTerminal);
+                if (target && target === global.display.get_focus_window())
+                    simulatePaste(isTerminal);
                 this._pasteSourceId = null;
                 return GLib.SOURCE_REMOVE;
             });
@@ -178,6 +185,7 @@ class ClipboardIndicator extends PanelMenu.Button {
     }
 
     destroy() {
+        this._restore?.cancel();
         if (this._pasteSourceId) {
             GLib.Source.remove(this._pasteSourceId);
             this._pasteSourceId = null;

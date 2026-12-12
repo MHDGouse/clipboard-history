@@ -31,7 +31,7 @@ A feature-packed, high-performance clipboard history manager built natively for 
   - **Incognito Mode** — Pause clipboard monitoring on demand (top-bar icon changes to a lock)
   - **Application Exclusions** — Ignore clipboard copies from specified apps (e.g. password managers via `WM_CLASS`)
 - **GNOME Top-Bar Panel Indicator** — Quick dropdown menu showing recent items, status toggles, and direct access to full history
-- **Libadwaita Preferences Window** — Native settings GUI for adjusting limits, polling, and exclusions
+- **Libadwaita Preferences Window** — Native settings GUI for adjusting limits, capture delay, and exclusions
 
 ---
 
@@ -153,6 +153,8 @@ No default keyboard shortcut is configured (per GNOME extension guidelines). Aft
 gnome-extensions prefs clipboard-history@mhdgouse.github.io
 ```
 
+In General → Behavior, enter a GTK shortcut such as `<Super><Shift>v` and click Apply. Clear the field and apply to remove the shortcut.
+
 **Method 2 — dconf CLI** (set `Super+Shift+V` as the shortcut):
 ```bash
 dconf write /org/gnome/shell/extensions/clipboard-history/toggle-hotkey "['<Super><Shift>v']"
@@ -207,7 +209,7 @@ All settings are stored in `org.gnome.shell.extensions.clipboard-history`:
 | `toggle-hotkey` | `as` | `[]` | Keyboard shortcut to toggle the clipboard popup |
 | `max-text-entries` | `i` | `50` | Max text items in history (5–500). Pinned items exempt |
 | `max-image-entries` | `i` | `15` | Max image items in history (1–100). Pinned items exempt |
-| `poll-interval-ms` | `i` | `500` | Clipboard polling frequency in ms (100–5000) |
+| `poll-interval-ms` | `i` | `500` | Delay after a clipboard change in ms (100–5000) |
 | `capture-images` | `b` | `true` | Enable/disable image clipboard capture |
 | `auto-paste` | `b` | `true` | Auto-paste selected item into the focused window |
 | `clear-on-logout` | `b` | `false` | Clear unpinned history on logout/shutdown |
@@ -228,7 +230,8 @@ clipboard-history/
 ├── prefs.js                     # Libadwaita preferences window
 ├── stylesheet.css               # St widget styling
 ├── lib/                         # Core business logic
-│   ├── clipboardMonitor.js      # Polling-based clipboard watcher
+│   ├── clipboardMonitor.js      # Selection change watcher
+│   ├── imageIO.js               # Read images from memory or disk
 │   ├── historyStore.js          # Data model & JSON persistence
 │   ├── pasteService.js          # Paste simulation & terminal detection
 │   └── textUtils.js             # Text subtype detection (link, color)
@@ -248,13 +251,13 @@ clipboard-history/
 | Module | File | Responsibility |
 | :--- | :--- | :--- |
 | **Main Entry** | `extension.js` | Orchestrates lifecycle (`enable()`/`disable()`), keybindings, GSettings listeners, top chrome UI |
-| **Clipboard Monitor** | `lib/clipboardMonitor.js` | Polls `St.Clipboard` at configurable intervals; djb2 sampling hash for image dedup; saves PNG images to disk |
+| **Clipboard Monitor** | `lib/clipboardMonitor.js` | Checks capture permissions on clipboard changes and reads text or image bytes after the configured delay |
 | **History Store** | `lib/historyStore.js` | In-memory entry ordering, deduplication, pin management, limit enforcement, JSON persistence |
 | **Paste Service** | `lib/pasteService.js` | Terminal WM_CLASS detection, Clutter virtual keyboard paste simulation, clipboard content setting |
 | **Text Utils** | `lib/textUtils.js` | Text subtype detection (URLs, hex/RGB/HSL colors) |
 | **History Panel** | `ui/historyPanel.js` | Overlay popup with search, keyboard nav, thumbnails, and auto-paste orchestration |
 | **Panel Indicator** | `ui/panelIndicator.js` | Top bar status icon with PopupMenu: recent items, incognito toggle, shortcuts |
-| **Preferences** | `prefs.js` | GTK4/Adw preferences window for limits, polling, toggles, and excluded apps |
+| **Preferences** | `prefs.js` | GTK4/Adw preferences window for limits, capture delay, toggles, and excluded apps |
 
 ### Extension UUID & Naming Convention
 
@@ -278,7 +281,7 @@ All clipboard data is stored locally within your home directory:
 ```
 ~/.local/share/clipboard-history/
 ├── history.json     # Entry metadata, text contents, timestamps, and pin status
-└── images/          # Cached clipboard image files (.png)
+└── images/          # Persisted images (.png, .jpeg, .bmp, .tiff)
 ```
 
 > [!NOTE]
@@ -380,3 +383,8 @@ Contributions are welcome! Here's how:
 ## License
 
 Distributed under the **MIT License**. See [LICENSE](LICENSE) for details.
+
+
+### Local tests
+
+Run `bash tests/run.sh` with GJS, Node.js and GLib installed. The tests use a temporary data directory and simulated clipboard events. They do not access the desktop clipboard.

@@ -11,12 +11,12 @@ import St from 'gi://St';
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
+import {readImage} from '../lib/imageIO.js';
 import GdkPixbuf from 'gi://GdkPixbuf';
 import Cogl from 'gi://Cogl';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {
-    isTerminalApp,
     isFocusedWindowTerminal,
     simulatePaste,
     setClipboardFromEntry,
@@ -350,18 +350,7 @@ class HistoryPanel extends St.BoxLayout {
                 contentBox.add_child(previewLabel);
             }
         } else if (entry.type === 'image') {
-            const thumbnailWidget = this._createImageThumbnail(entry.imagePath);
-            if (thumbnailWidget) {
-                contentBox.add_child(thumbnailWidget);
-            } else {
-                // Fallback if thumbnail can't be loaded
-                const fallbackLabel = new St.Label({
-                    text: 'Image (file missing)',
-                    style_class: 'clipboard-entry-preview clipboard-entry-image-fallback',
-                    x_expand: true,
-                });
-                contentBox.add_child(fallbackLabel);
-            }
+            contentBox.add_child(this._createImageThumbnail(entry));
         }
 
         // Timestamp
@@ -440,59 +429,89 @@ class HistoryPanel extends St.BoxLayout {
         return row;
     }
 
-    /**
-     * Create an image thumbnail widget from a cached PNG file.
-     * Returns an St.Widget wrapping a Clutter.Actor with the image texture,
-     * or null if the file can't be loaded.
-     */
-    _createImageThumbnail(imagePath) {
-        if (!imagePath)
-            return null;
+    _createImageThumbnail(entry) {
+        const widget = new St.Widget({
+            style_class: 'clipboard-entry-thumbnail',
+            width: IMAGE_THUMB_WIDTH,
+            height: IMAGE_THUMB_HEIGHT,
+            x_align: Clutter.ActorAlign.START,
+            content_gravity: Clutter.ContentGravity.RESIZE_ASPECT,
+        });
+        const cancel = new Gio.Cancellable();
+        widget.connect('destroy', () => cancel.cancel());
+        this._loadThumbnail(entry, widget, cancel);
+        return widget;
+    }
 
+    async _loadThumbnail(entry, widget, cancel) {
+        let stream;
         try {
-            const file = Gio.File.new_for_path(imagePath);
-            if (!file.query_exists(null))
-                return null;
-
-            // Load and scale pixbuf
-            const pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(
-                imagePath,
-                IMAGE_THUMB_WIDTH,
-                IMAGE_THUMB_HEIGHT,
-                true  // preserve aspect ratio
-            );
+            stream = await readImage(entry, cancel, true);
+            let pixbuf = await new Promise((resolve, reject) => {
+                GdkPixbuf.Pixbuf.new_from_stream_at_scale_async(stream,
+                    IMAGE_THUMB_WIDTH, IMAGE_THUMB_HEIGHT, true, cancel, (_, result) => {
+                        try {
+                            resolve(GdkPixbuf.Pixbuf.new_from_stream_finish(result));
+                        } catch (error) {
+                            reject(error);
+                        }
+                    });
+            });
+            if (cancel.is_cancelled())
+                return;
+            if (!pixbuf.get_has_alpha())
+                pixbuf = pixbuf.add_alpha(false, 0, 0, 0);
 
             const thumbWidth = pixbuf.get_width();
             const thumbHeight = pixbuf.get_height();
+            const pixelFormat = Cogl.PixelFormat.RGBA_8888;
+            const rowstride = pixbuf.get_rowstride();
 
-            // Create Clutter.Image from pixbuf data
-            const image = new Clutter.Image();
-            const hasAlpha = pixbuf.get_has_alpha();
-            const pixelFormat = hasAlpha
-                ? Cogl.PixelFormat.RGBA_8888
-                : Cogl.PixelFormat.RGB_888;
+            // Clutter.Image was removed in newer GNOME Shell (48+/50); prefer St.ImageContent
+            let image;
+            if (St.ImageContent) {
+                image = St.ImageContent.new_with_preferred_size(thumbWidth, thumbHeight);
+                const pixelBytes = pixbuf.read_pixel_bytes();
+                if (image.set_bytes.length === 6) {
+                    const backend = global.stage?.context?.get_backend?.() ??
+                        Clutter.get_default_backend();
+                    image.set_bytes(
+                        backend.get_cogl_context(),
+                        pixelBytes,
+                        pixelFormat,
+                        thumbWidth,
+                        thumbHeight,
+                        rowstride
+                    );
+                } else {
+                    image.set_bytes(
+                        pixelBytes,
+                        pixelFormat,
+                        thumbWidth,
+                        thumbHeight,
+                        rowstride
+                    );
+                }
+            } else {
+                image = new Clutter.Image();
+                image.set_data(
+                    pixbuf.get_pixels(),
+                    pixelFormat,
+                    thumbWidth,
+                    thumbHeight,
+                    rowstride
+                );
+            }
 
-            image.set_data(
-                pixbuf.get_pixels(),
-                pixelFormat,
-                thumbWidth,
-                thumbHeight,
-                pixbuf.get_rowstride()
-            );
-
-            // Wrap in a widget container
-            const thumbActor = new St.Widget({
-                style_class: 'clipboard-entry-thumbnail',
-                width: thumbWidth,
-                height: thumbHeight,
-                content: image,
-                content_gravity: Clutter.ContentGravity.RESIZE_ASPECT,
-            });
-
-            return thumbActor;
+            widget.set_size(thumbWidth, thumbHeight);
+            widget.content = image;
         } catch (e) {
-            console.error(`[Clipboard History] Failed to create thumbnail: ${e.message}`);
-            return null;
+            if (!cancel.is_cancelled()) {
+                widget.add_child(new St.Icon({icon_name: 'image-missing-symbolic'}));
+                console.error(`[Clipboard History] Failed to create thumbnail: ${e.message}`);
+            }
+        } finally {
+            stream?.close(null);
         }
     }
 
@@ -500,9 +519,17 @@ class HistoryPanel extends St.BoxLayout {
     //  Actions
     // ═══════════════════════════════════════════════════════════
 
-    _selectEntry(entry, forcePaste = false) {
-        // Use shared paste service to set clipboard content
-        setClipboardFromEntry(entry);
+    async _selectEntry(entry, forcePaste = false) {
+        this._restore?.cancel();
+        const restore = new Gio.Cancellable();
+        this._restore = restore;
+        if (this._pasteSourceId) {
+            GLib.Source.remove(this._pasteSourceId);
+            this._pasteSourceId = null;
+        }
+        const target = global.display.get_focus_window();
+        if (!await setClipboardFromEntry(entry, restore) || restore.is_cancelled())
+            return;
 
         const autoPaste = forcePaste || (!this._settings || this._settings.get_boolean('auto-paste'));
         this.close();
@@ -510,12 +537,9 @@ class HistoryPanel extends St.BoxLayout {
         if (autoPaste) {
             const isTerminal = isFocusedWindowTerminal();
 
-            if (this._pasteSourceId) {
-                GLib.Source.remove(this._pasteSourceId);
-                this._pasteSourceId = null;
-            }
             this._pasteSourceId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 120, () => {
-                simulatePaste(isTerminal);
+                if (target && target === global.display.get_focus_window())
+                    simulatePaste(isTerminal);
                 this._pasteSourceId = null;
                 return GLib.SOURCE_REMOVE;
             });
@@ -660,6 +684,7 @@ class HistoryPanel extends St.BoxLayout {
     }
 
     destroy() {
+        this._restore?.cancel();
         if (this._focusSourceId) {
             GLib.Source.remove(this._focusSourceId);
             this._focusSourceId = null;

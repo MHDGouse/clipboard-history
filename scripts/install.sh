@@ -39,6 +39,7 @@ cp "$SRC_DIR/lib/clipboardMonitor.js"  "$DEST_DIR/lib/"
 cp "$SRC_DIR/lib/historyStore.js"      "$DEST_DIR/lib/"
 cp "$SRC_DIR/lib/pasteService.js"      "$DEST_DIR/lib/"
 cp "$SRC_DIR/lib/textUtils.js"         "$DEST_DIR/lib/"
+cp "$SRC_DIR/lib/imageIO.js"           "$DEST_DIR/lib/"
 
 # Step 5: Copy UI components
 cp "$SRC_DIR/ui/historyPanel.js"       "$DEST_DIR/ui/"
