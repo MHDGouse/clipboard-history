@@ -71,6 +71,24 @@ class HistoryPanel extends St.BoxLayout {
         };
         this._historyStore.addListener(this._storeListener);
 
+        // Register before the panel so only presses outside it hit this layer.
+        // A stage listener alone can miss events routed to Wayland clients.
+        this._backdrop = new St.Widget({reactive: true, visible: false});
+        this._backdrop.add_constraint(new Clutter.BindConstraint({
+            source: global.stage,
+            coordinate: Clutter.BindCoordinate.SIZE,
+        }));
+        this._backdrop.connect('button-press-event', () => {
+            this.close();
+            return Clutter.EVENT_STOP;
+        });
+        this._backdrop.connect('touch-event', (_actor, event) => {
+            if (event.type() === Clutter.EventType.TOUCH_BEGIN)
+                this.close();
+            return Clutter.EVENT_STOP;
+        });
+        Main.layoutManager.addTopChrome(this._backdrop);
+
         // Start hidden
         this.hide();
     }
@@ -96,6 +114,7 @@ class HistoryPanel extends St.BoxLayout {
         this._focusedIndex = -1;
         this._refreshEntries();
         this._positionPanel();
+        this._backdrop.show();
         this.show();
         this.ease({
             opacity: 255,
@@ -103,10 +122,6 @@ class HistoryPanel extends St.BoxLayout {
             mode: Clutter.AnimationMode.EASE_OUT_QUAD,
         });
 
-        if (this._focusSourceId) {
-            GLib.Source.remove(this._focusSourceId);
-            this._focusSourceId = null;
-        }
         this._focusSourceId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 50, () => {
             this.grab_key_focus();
             this._focusSourceId = null;
@@ -119,6 +134,7 @@ class HistoryPanel extends St.BoxLayout {
             return;
 
         this._isOpen = false;
+        this._stopListening();
         this.ease({
             opacity: 0,
             duration: 150,
@@ -135,6 +151,16 @@ class HistoryPanel extends St.BoxLayout {
     //  Build UI
     // ═══════════════════════════════════════════════════════════
 
+    _iconButton(style, icon, label) {
+        return new St.Button({
+            style_class: `clipboard-icon-btn ${style}`,
+            accessible_name: label,
+            y_align: Clutter.ActorAlign.CENTER,
+            track_hover: true,
+            child: new St.Icon({icon_name: icon, icon_size: 16}),
+        });
+    }
+
     _buildHeader() {
         const header = new St.BoxLayout({
             style_class: 'clipboard-panel-header',
@@ -149,13 +175,9 @@ class HistoryPanel extends St.BoxLayout {
         });
         header.add_child(title);
 
-        const closeBtn = new St.Button({
-            style_class: 'clipboard-panel-close-btn',
-            child: new St.Icon({
-                icon_name: 'window-close-symbolic',
-                icon_size: 16,
-            }),
-        });
+        const closeBtn = this._iconButton(
+            'clipboard-panel-close-btn',
+            'window-close-symbolic', 'Close');
         closeBtn.connect('clicked', () => this.close());
         header.add_child(closeBtn);
 
@@ -363,44 +385,27 @@ class HistoryPanel extends St.BoxLayout {
         row.add_child(contentBox);
 
         // ── Explicit Paste button ──
-        const pasteBtn = new St.Button({
-            style_class: 'clipboard-paste-btn',
-            reactive: true,
-            child: new St.Icon({
-                icon_name: 'edit-paste-symbolic',
-                icon_size: 14,
-            }),
-        });
+        const pasteBtn = this._iconButton(
+            'clipboard-paste-btn',
+            'edit-paste-symbolic', 'Paste');
         pasteBtn.connect('clicked', () => {
             this._selectEntry(entry, true);
         });
         row.add_child(pasteBtn);
 
         // ── Pin button ──
-        const pinBtn = new St.Button({
-            style_class: entry.pinned
-                ? 'clipboard-pin-btn clipboard-pin-active'
-                : 'clipboard-pin-btn',
-            reactive: true,
-            child: new St.Icon({
-                icon_name: 'view-pin-symbolic',
-                icon_size: 14,
-            }),
-        });
+        const pinBtn = this._iconButton(
+            entry.pinned ? 'clipboard-pin-btn clipboard-pin-active' : 'clipboard-pin-btn',
+            'view-pin-symbolic', entry.pinned ? 'Unpin' : 'Pin');
         pinBtn.connect('clicked', () => {
             this._historyStore.togglePin(entry.id);
         });
         row.add_child(pinBtn);
 
         // ── Delete button ──
-        const deleteBtn = new St.Button({
-            style_class: 'clipboard-delete-btn',
-            reactive: true,
-            child: new St.Icon({
-                icon_name: 'edit-delete-symbolic',
-                icon_size: 14,
-            }),
-        });
+        const deleteBtn = this._iconButton(
+            'clipboard-delete-btn',
+            'edit-delete-symbolic', 'Delete');
         deleteBtn.connect('clicked', () => {
             this._historyStore.removeEntry(entry.id);
         });
@@ -408,7 +413,7 @@ class HistoryPanel extends St.BoxLayout {
 
         // ── Click row to copy/select ──
         row.connect('button-press-event', (actor, event) => {
-            const source = event.get_source();
+            const source = global.stage.get_event_actor(event);
             if (source === pasteBtn || pasteBtn.contains(source) ||
                 source === pinBtn || pinBtn.contains(source) ||
                 source === deleteBtn || deleteBtn.contains(source)) {
@@ -683,12 +688,19 @@ class HistoryPanel extends St.BoxLayout {
         return `${Math.floor(diff / 86400)}d ago`;
     }
 
-    destroy() {
-        this._restore?.cancel();
+    _stopListening() {
+        this._backdrop.hide();
         if (this._focusSourceId) {
             GLib.Source.remove(this._focusSourceId);
             this._focusSourceId = null;
         }
+    }
+
+    destroy() {
+        this._restore?.cancel();
+        this._stopListening();
+        Main.layoutManager.removeChrome(this._backdrop);
+        this._backdrop.destroy();
         if (this._pasteSourceId) {
             GLib.Source.remove(this._pasteSourceId);
             this._pasteSourceId = null;

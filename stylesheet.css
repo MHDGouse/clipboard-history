@@ -16,13 +16,12 @@
 /* ── History Panel (the popup) ── */
 
 .clipboard-history-panel {
-    background-color: rgba(30, 30, 30, 0.95);
+    background-color: rgba(19, 21, 27, 0.78);
     border: 1px solid rgba(255, 255, 255, 0.1);
     border-radius: 16px;
     padding: 16px;
     margin: 8px;
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5),
-                0 2px 8px rgba(0, 0, 0, 0.3);
+    box-shadow: 0 10px 32px rgba(0, 0, 0, 0.4);
     max-height: 520px;
 }
 
@@ -39,19 +38,39 @@
     letter-spacing: 0.5px;
 }
 
-.clipboard-panel-close-btn {
+.clipboard-icon-btn {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border-radius: 14px;
     background-color: transparent;
-    border-radius: 50px;
-    padding: 4px;
-    border: none;
+    color: #dce1ea;
+    transition-duration: 100ms;
 }
 
-.clipboard-panel-close-btn:hover {
-    background-color: rgba(255, 255, 255, 0.1);
+.clipboard-panel-close-btn {
+    color: #ffffff;
+    background-color: rgba(255, 255, 255, 0.16);
 }
 
-.clipboard-panel-close-btn:active {
-    background-color: rgba(255, 255, 255, 0.15);
+.clipboard-panel-close-btn:hover,
+.clipboard-delete-btn:hover {
+    background-color: #b52c3a;
+    color: #ffffff;
+}
+
+.clipboard-paste-btn:hover {
+    background-color: #285da7;
+    color: #ffffff;
+}
+
+.clipboard-pin-active {
+    color: #ffcd68;
+}
+
+.clipboard-pin-btn:hover {
+    background-color: #ffcd68;
+    color: #30200a;
 }
 
 /* ── Search Entry ── */
@@ -131,7 +150,7 @@
 /* ── Type Icon ── */
 
 .clipboard-entry-type-icon {
-    color: rgba(255, 255, 255, 0.4);
+    color: rgba(255, 255, 255, 0.72);
     margin-top: 3px;
 }
 
@@ -149,23 +168,7 @@
 
 .clipboard-entry-time {
     font-size: 11px;
-    color: rgba(255, 255, 255, 0.35);
-}
-
-/* ── Explicit Paste Button ── */
-
-.clipboard-paste-btn {
-    background-color: transparent;
-    border-radius: 50px;
-    padding: 5px;
-    border: none;
-    color: rgba(255, 255, 255, 0.3);
-    transition-duration: 150ms;
-}
-
-.clipboard-paste-btn:hover {
-    background-color: rgba(120, 174, 237, 0.15);
-    color: #78aeed;
+    color: rgba(255, 255, 255, 0.68);
 }
 
 /* ── Color Swatch ── */
@@ -180,47 +183,6 @@
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 
-/* ── Pin Button ── */
-
-.clipboard-pin-btn {
-    background-color: transparent;
-    border-radius: 50px;
-    padding: 5px;
-    border: none;
-    color: rgba(255, 255, 255, 0.3);
-    transition-duration: 150ms;
-}
-
-.clipboard-pin-btn:hover {
-    background-color: rgba(255, 255, 255, 0.1);
-    color: rgba(255, 255, 255, 0.7);
-}
-
-.clipboard-pin-btn.clipboard-pin-active {
-    color: #f5a623;
-}
-
-.clipboard-pin-btn.clipboard-pin-active:hover {
-    color: #ffc157;
-    background-color: rgba(245, 166, 35, 0.15);
-}
-
-/* ── Delete Button ── */
-
-.clipboard-delete-btn {
-    background-color: transparent;
-    border-radius: 50px;
-    padding: 5px;
-    border: none;
-    color: rgba(255, 255, 255, 0.3);
-    transition-duration: 150ms;
-}
-
-.clipboard-delete-btn:hover {
-    background-color: rgba(237, 51, 59, 0.15);
-    color: #ed333b;
-}
-
 /* ── Footer ── */
 
 .clipboard-panel-footer {
@@ -231,7 +193,7 @@
 
 .clipboard-panel-count {
     font-size: 12px;
-    color: rgba(255, 255, 255, 0.35);
+    color: rgba(255, 255, 255, 0.68);
 }
 
 .clipboard-clear-btn {
